@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Gestão Autopeças Pro - 2026</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    
+    <style>
+        :root {
+            --bg: #ffffff; --surface: #fafafa; --primary: #111; --accent: #007aff;
+            --border: #e5e5e5; --text: #333; --text-light: #888; --radius: 4px;
+            --enviado: #fff3cd; --pago: #d4edda;
+        }
+        body { font-family: -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 10px; font-size: 11px; }
+        .container { max-width: 1400px; margin: 0 auto; }
+        
+        /* Login Screen */
+        #login-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #fff; z-index: 9999; display: flex; align-items: center; justify-content: center; }
+        .login-card { width: 300px; padding: 25px; border: 1px solid var(--border); border-radius: var(--radius); text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        .hidden { display: none !important; }
+
+        /* App Styles */
+        .app-header { border-bottom: 1px solid var(--border); margin-bottom: 10px; display: flex; overflow-x: auto; background: #fff; position: sticky; top: 0; z-index: 100; align-items: center; justify-content: space-between; }
+        .tabs-nav { display: flex; }
+        .tab-btn { padding: 10px 15px; cursor: pointer; border: none; background: none; font-size: 10px; font-weight: 700; color: var(--text-light); text-transform: uppercase; white-space: nowrap; }
+        .tab-btn.active { color: var(--primary); border-bottom: 2px solid var(--primary); }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        .card-form { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px; margin-bottom: 10px; }
+        .grid-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-end; }
+        .field-group { display: flex; flex-direction: column; gap: 2px; }
+        label { font-size: 8px; font-weight: 800; color: var(--text-light); text-transform: uppercase; }
+        input, select { padding: 5px 8px; border: 1px solid var(--border); border-radius: 3px; font-size: 11px; outline: none; background: #fff; }
+
+        .btn { padding: 6px 12px; border-radius: 3px; font-weight: 600; cursor: pointer; border: 1px solid var(--border); font-size: 10px; transition: 0.2s; }
+        .btn-primary { background: var(--primary); color: white; border: none; }
+        .btn-transfer { background: var(--accent); color: #fff; border: none; }
+        .btn-pdf { border-color: #ff3b30; color: #ff3b30; background: white; }
+        .btn-del { color: #ccc; background: none; border: none; cursor: pointer; font-size: 14px; }
+
+        .table-container { border: 1px solid var(--border); border-radius: var(--radius); overflow-x: auto; margin-top: 5px; }
+        table { width: 100%; border-collapse: collapse; min-width: 900px; }
+        th { background: #f1f1f1; padding: 6px 10px; text-align: left; font-size: 9px; color: #666; text-transform: uppercase; border-bottom: 1px solid var(--border); cursor: pointer; }
+        td { padding: 6px 10px; border-bottom: 1px solid var(--border); height: 28px; }
+        
+        .badge { padding: 2px 6px; border-radius: 3px; font-size: 9px; font-weight: 800; text-transform: uppercase; cursor: pointer; }
+        .st-enviado { background: var(--enviado); color: #856404; border: 1px solid #ffeeba; }
+        .st-pago { background: var(--pago); color: #155724; border: 1px solid #c3e6cb; }
+        .filter-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #fdfdfd; padding: 6px; border: 1px solid var(--border); border-radius: 4px; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+<div id="login-screen">
+    <div class="login-card">
+        <h3 style="margin-top:0">Sistema Autopeças</h3>
+        <div class="field-group" style="text-align:left; margin-bottom:10px">
+            <label>E-mail</label>
+            <input type="email" id="login-email" placeholder="seu@email.com">
+        </div>
+        <div class="field-group" style="text-align:left; margin-bottom:15px">
+            <label>Senha</label>
+            <input type="password" id="login-senha" placeholder="******">
+        </div>
+        <button class="btn btn-primary" id="btn-entrar" style="width:100%">ACESSAR SISTEMA</button>
+        <p id="login-erro" style="color:red; font-size:10px; margin-top:10px"></p>
+    </div>
+</div>
+
+<div class="container">
+    <header class="app-header">
+        <div class="tabs-nav">
+            <button class="tab-btn active" onclick="switchTab('produtos')">Estoque</button>
+            <button class="tab-btn" onclick="switchTab('garantias')">Garantia / Devolução</button>
+            <button class="tab-btn" onclick="switchTab('config')">Config / Backup</button>
+        </div>
+        <button class="btn" onclick="fazerLogout()" style="margin-right:10px; border:none; color:var(--text-light)">SAIR</button>
+    </header>
+
+    <div id="produtos" class="tab-content active">
+        <div class="card-form">
+            <div class="grid-form">
+                <div class="field-group" style="width: 70px;"><label>Cód.</label><input type="text" id="p-cod" onblur="buscarNoCatalogo(this.value, 'p')"></div>
+                <div class="field-group" style="width: 90px;"><label>Ref.</label><input type="text" id="p-ref"></div>
+                <div class="field-group" style="flex: 2;"><label>Descrição</label><input type="text" id="p-desc"></div>
+                <div class="field-group" style="width: 70px;"><label>NF Ent.</label><input type="text" id="p-nota"></div>
+                <div class="field-group" style="width: 40px;"><label>Qtd</label><input type="number" id="p-qtd"></div>
+                <div class="field-group" style="width: 80px;"><label>V. Unit</label><input type="number" step="0.01" id="p-val"></div>
+                <div class="field-group" style="width: 130px;"><label>Fornecedor</label><select class="forn-select" id="p-forn"></select></div>
+                <button class="btn btn-primary" id="btnSalvarProd">SALVAR</button>
+            </div>
+        </div>
+        <div class="filter-row">
+            <select class="forn-filter" id="f-forn-p" onchange="aplicarFiltrosEstoque()"></select>
+            <input type="date" id="f-p-inicio" onchange="aplicarFiltrosEstoque()">
+            <input type="date" id="f-p-fim" onchange="aplicarFiltrosEstoque()">
+            <button class="btn btn-pdf" onclick="exportarPDFEstoque()">PDF ESTOQUE</button>
+            <div style="flex-grow:1"></div>
+            <button class="btn btn-transfer" onclick="enviarSelecionados()">→ ENVIAR PARA GARANTIA</button>
+        </div>
+        <div class="table-container">
+            <table>
+                <thead><tr><th><input type="checkbox" onclick="toggleSelectAll(this)"></th><th>Data</th><th>Cód / Ref</th><th>Descrição</th><th>NF Ent.</th><th>Qtd</th><th>Valor</th><th>Fornecedor</th><th></th></tr></thead>
+                <tbody id="listaProdutos"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="garantias" class="tab-content">
+        <div class="card-form">
+            <div class="grid-form" style="background: #f1f5f9; padding: 8px; border-radius: 4px; margin-bottom: 8px;">
+                <div class="field-group" style="width: 100px;"><label>Tipo</label><select id="g-tipo"><option value="garantia">GARANTIA</option><option value="devolucao">DEVOLUÇÃO</option></select></div>
+                <div class="field-group" style="width: 110px;"><label>Data Emissão</label><input type="date" id="g-data"></div>
+                <div class="field-group" style="width: 80px;"><label>NF Saída*</label><input type="text" id="g-nota"></div>
+                <div class="field-group" style="width: 150px;"><label>Fornecedor*</label><select class="forn-select" id="g-forn"></select></div>
+                <div class="field-group" style="flex: 1;"><label style="color:var(--accent)">XML (NFe)</label><input type="file" id="g-xml-input" accept=".xml"></div>
+            </div>
+            <div class="grid-form">
+                <div class="field-group" style="width: 80px;"><label>Cód.</label><input type="text" id="g-cod" onblur="buscarNoCatalogo(this.value, 'g')"></div>
+                <div class="field-group" style="width: 90px;"><label>Ref.</label><input type="text" id="g-ref"></div>
+                <div class="field-group" style="flex: 1;"><label>Descrição</label><input type="text" id="g-desc"></div>
+                <div class="field-group" style="width: 40px;"><label>Qtd</label><input type="number" id="g-qtd" value="1"></div>
+                <div class="field-group" style="width: 80px;"><label>V. Unit</label><input type="number" step="0.01" id="g-val"></div>
+                <button class="btn" id="btnAddItemG" style="background:#ddd">+ ITEM MANUAL</button>
+            </div>
+            <div class="table-container" style="max-height: 120px; margin-top: 8px;">
+                <table style="min-width: 100%;">
+                    <thead><tr><th>Cód</th><th>Descrição [Ref]</th><th>Qtd</th><th>Total</th><th></th></tr></thead>
+                    <tbody id="corpoTempGarantia"></tbody>
+                </table>
+            </div>
+            <div style="display:flex; justify-content: space-between; align-items: center; margin-top: 8px;">
+                <b>Total: R$ <span id="g-total-nota">0.00</span></b>
+                <div><input type="checkbox" id="g-status-check"> <span style="font-size:9px">Já Pago</span> <button class="btn btn-primary" id="btnFinalizarG">FINALIZAR NOTA</button></div>
+            </div>
+        </div>
+        <div class="filter-row">
+            <select class="forn-filter" id="f-forn-g" onchange="aplicarFiltrosGarantia()"></select>
+            <input type="text" id="f-nota-g" placeholder="BUSCAR NF" onkeyup="aplicarFiltrosGarantia()" style="width: 100px;">
+            <select id="f-status-g" onchange="aplicarFiltrosGarantia()"><option value="todos">Status (Todos)</option><option value="enviado">Enviado</option><option value="pago">Pago</option></select>
+            <input type="date" id="f-g-inicio" onchange="aplicarFiltrosGarantia()"><input type="date" id="f-g-fim" onchange="aplicarFiltrosGarantia()">
+            <button class="btn btn-pdf" onclick="exportarPDFGarantia()">PDF GARANTIA</button>
+        </div>
+        <div class="table-container">
+            <table>
+                <thead><tr><th>Data</th><th>Tipo</th><th>NF</th><th>Fornecedor</th><th>Peça [Ref]</th><th>Qtd</th><th>Total</th><th>Status</th><th></th></tr></thead>
+                <tbody id="listaGarantias"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="config" class="tab-content">
+        <div class="card-form" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+            <div>
+                <h4>Backup de Segurança</h4>
+                <button class="btn btn-primary" onclick="exportarBackup()">💾 BAIXAR BACKUP (.JSON)</button>
+                <div style="margin-top:15px">
+                    <label>Restaurar Backup:</label><br>
+                    <input type="file" id="backupInput" accept=".json">
+                    <button class="btn" onclick="importarBackup()">📂 RESTAURAR</button>
+                </div>
+            </div>
+            <div>
+                <h4>Catálogo & Fornecedores</h4>
+                <div class="field-group"><label>Importar Excel Catálogo:</label><input type="file" id="fileInput" accept=".xlsx, .xls"></div>
+                <hr style="border:0; border-top:1px solid #eee; margin:15px 0">
+                <div class="grid-form">
+                    <div class="field-group"><label>Novo Fornecedor</label><input type="text" id="f-nome"></div>
+                    <button class="btn btn-primary" id="btnSalvarForn">ADD</button>
+                </div>
+                <table id="listaForn" style="width:100%; margin-top:10px"></table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getFirestore, collection, addDoc, getDocs, onSnapshot, query, orderBy, doc, deleteDoc, updateDoc, writeBatch } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+    import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyBD0G-kml-asLsBE8PvvZ5Z5feO3A4U-n4",
+        authDomain: "garantia-9b21f.firebaseapp.com",
+        projectId: "garantia-9b21f",
+        storageBucket: "garantia-9b21f.firebasestorage.app",
+        messagingSenderId: "326258903161",
+        appId: "1:326258903161:web:5ad86a1b57f175ea246ca8"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+
+    let catalogoMaster = {}, carrinhoG = [], garantiasCache = [], estoqueCache = [], filtradosEstoque = [], filtradosGarantia = [];
+
+    // --- AUTENTICAÇÃO ---
+    document.getElementById('btn-entrar').onclick = () => {
+        const email = document.getElementById('login-email').value;
+        const senha = document.getElementById('login-senha').value;
+        signInWithEmailAndPassword(auth, email, senha).catch(() => {
+            document.getElementById('login-erro').innerText = "E-mail ou senha inválidos.";
+        });
+    };
+
+    onAuthStateChanged(auth, (user) => {
+        if (user) document.getElementById('login-screen').classList.add('hidden');
+        else document.getElementById('login-screen').classList.remove('hidden');
+    });
+
+    window.fazerLogout = () => signOut(auth);
+
+    // --- NAVEGAÇÃO ---
+    window.switchTab = (id) => {
+        document.querySelectorAll('.tab-content, .tab-btn').forEach(el => el.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        const btn = Array.from(document.querySelectorAll('.tab-btn')).find(b => b.getAttribute('onclick').includes(id));
+        if(btn) btn.classList.add('active');
+    };
+
+    // --- CORE LOGIC ---
+    onSnapshot(collection(db, "catalogo"), snap => { catalogoMaster = {}; snap.forEach(d => catalogoMaster[d.id] = d.data()); });
+    window.buscarNoCatalogo = (cod, pre) => { if(catalogoMaster[cod]) { document.getElementById(`${pre}-desc`).value = catalogoMaster[cod].descricao || ""; document.getElementById(`${pre}-ref`).value = catalogoMaster[cod].referencia || ""; } };
+
+    onSnapshot(collection(db, "fornecedores"), snap => {
+        const selects = document.querySelectorAll('.forn-select'), filters = document.querySelectorAll('.forn-filter'), list = document.getElementById('listaForn');
+        let opt = '<option value="">FORNECEDOR</option>', flt = '<option value="todos">TODOS OS FORNECEDORES</option>';
+        list.innerHTML = "";
+        snap.forEach(d => {
+            const n = d.data().nome; opt += `<option value="${n}">${n}</option>`; flt += `<option value="${n}">${n}</option>`;
+            list.innerHTML += `<tr><td>${n}</td><td align="right"><button class="btn-del" onclick="remover('${d.id}','fornecedores')">×</button></td></tr>`;
+        });
+        selects.forEach(s => s.innerHTML = opt); filters.forEach(f => f.innerHTML = flt);
+    });
+
+    document.getElementById('btnSalvarForn').onclick = async () => { const n = document.getElementById('f-nome').value; if(n) await addDoc(collection(db, "fornecedores"), {nome: n}); document.getElementById('f-nome').value = ""; };
+
+    // --- ESTOQUE ---
+    window.toggleSelectAll = (el) => document.querySelectorAll('.check-p').forEach(c => c.checked = el.checked);
+    window.enviarSelecionados = () => {
+        const checks = document.querySelectorAll('.check-p:checked');
+        checks.forEach(c => {
+            const p = estoqueCache.find(x => x.id === c.value);
+            if(p) carrinhoG.push({ cod: p.codigo, ref: p.ref, desc: p.desc, qtd: p.qtd, valor: p.valor, forn: p.forn });
+        });
+        renderCarrinho(); switchTab('garantias');
+    };
+
+    document.getElementById('btnSalvarProd').onclick = async () => {
+        const p = { codigo: document.getElementById('p-cod').value, ref: document.getElementById('p-ref').value, desc: document.getElementById('p-desc').value, nota: document.getElementById('p-nota').value, qtd: Number(document.getElementById('p-qtd').value), valor: Number(document.getElementById('p-val').value), forn: document.getElementById('p-forn').value, data: new Date().getTime() };
+        await addDoc(collection(db, "produtos"), p); document.querySelectorAll('#produtos input').forEach(i => i.value = "");
+    };
+
+    onSnapshot(query(collection(db, "produtos"), orderBy("data", "desc")), snap => {
+        estoqueCache = []; snap.forEach(d => estoqueCache.push({id: d.id, ...d.data()})); aplicarFiltrosEstoque();
+    });
+
+    window.aplicarFiltrosEstoque = () => {
+        const fForn = document.getElementById('f-forn-p').value, fIni = new Date(document.getElementById('f-p-inicio').value).getTime(), fFim = new Date(document.getElementById('f-p-fim').value).getTime();
+        filtradosEstoque = estoqueCache.filter(p => (fForn === "todos" || p.forn === fForn) && (!fIni || p.data >= fIni) && (!fFim || p.data <= fFim + 86400000));
+        const list = document.getElementById('listaProdutos'); list.innerHTML = "";
+        filtradosEstoque.forEach(p => {
+            list.innerHTML += `<tr><td><input type="checkbox" class="check-p" value="${p.id}"></td><td>${new Date(p.data).toLocaleDateString()}</td><td><b>${p.codigo}</b><br>${p.ref}</td><td>${p.desc}</td><td>${p.nota}</td><td>${p.qtd}</td><td>${p.valor.toFixed(2)}</td><td>${p.forn}</td><td align="right"><button class="btn-del" onclick="remover('${p.id}','produtos')">×</button></td></tr>`;
+        });
+    };
+
+    // --- GARANTIAS ---
+    document.getElementById('btnAddItemG').onclick = () => {
+        const item = { cod: document.getElementById('g-cod').value, ref: document.getElementById('g-ref').value, desc: document.getElementById('g-desc').value, qtd: Number(document.getElementById('g-qtd').value), valor: Number(document.getElementById('g-val').value) };
+        if(item.cod) { carrinhoG.push(item); renderCarrinho(); }
+    };
+
+    function renderCarrinho() {
+        const corpo = document.getElementById('corpoTempGarantia'); corpo.innerHTML = ""; let total = 0;
+        carrinhoG.forEach((item, i) => { const sub = item.qtd * item.valor; total += sub; corpo.innerHTML += `<tr><td>${item.cod}</td><td>${item.desc} [${item.ref}]</td><td>${item.qtd}</td><td>${sub.toFixed(2)}</td><td onclick="removeCarrinho(${i})" style="color:red;cursor:pointer">×</td></tr>`; });
+        document.getElementById('g-total-nota').innerText = total.toFixed(2);
+    }
+    window.removeCarrinho = i => { carrinhoG.splice(i,1); renderCarrinho(); };
+
+    document.getElementById('btnFinalizarG').onclick = async () => {
+        const nota = document.getElementById('g-nota').value, forn = document.getElementById('g-forn').value, tipo = document.getElementById('g-tipo').value, status = document.getElementById('g-status-check').checked ? "pago" : "enviado", dataEmi = document.getElementById('g-data').value;
+        const batch = writeBatch(db); carrinhoG.forEach(item => { batch.set(doc(collection(db, "garantias_forn")), { ...item, nota, forn, tipo, status, dataEmi, timestamp: new Date().getTime() }); });
+        await batch.commit(); carrinhoG = []; renderCarrinho(); document.getElementById('g-nota').value = "";
+    };
+
+    onSnapshot(collection(db, "garantias_forn"), snap => {
+        garantiasCache = []; snap.forEach(d => garantiasCache.push({id: d.id, ...d.data()})); aplicarFiltrosGarantia();
+    });
+
+    window.aplicarFiltrosGarantia = () => {
+        const fForn = document.getElementById('f-forn-g').value, fNota = document.getElementById('f-nota-g').value.toLowerCase(), fStatus = document.getElementById('f-status-g').value, fIni = new Date(document.getElementById('f-g-inicio').value).getTime(), fFim = new Date(document.getElementById('f-g-fim').value).getTime();
+        filtradosGarantia = garantiasCache.filter(g => (fForn === "todos" || g.forn === fForn) && (g.nota.toLowerCase().includes(fNota)) && (fStatus === "todos" || g.status === fStatus) && (!fIni || g.timestamp >= fIni) && (!fFim || g.timestamp <= fFim + 86400000));
+        const list = document.getElementById('listaGarantias'); list.innerHTML = "";
+        filtradosGarantia.forEach(g => {
+            list.innerHTML += `<tr><td>${new Date(g.timestamp).toLocaleDateString()}</td><td>${g.tipo}</td><td>${g.nota}</td><td>${g.forn}</td><td><b>${g.cod}</b><br>${g.desc} [${g.ref}]</td><td>${g.qtd}</td><td>${(g.qtd*g.valor).toFixed(2)}</td><td><span class="badge ${g.status === 'pago' ? 'st-pago' : 'st-enviado'}" onclick="toggleStatus('${g.id}','${g.status}','garantias_forn')">${g.status}</span></td><td align="right"><button class="btn-del" onclick="remover('${g.id}','garantias_forn')">×</button></td></tr>`;
+        });
+    };
+
+    // --- PDF & BACKUP ---
+    window.exportarPDFEstoque = () => {
+        const { jsPDF } = window.jspdf; const docP = new jsPDF({orientation:'landscape'});
+        const rows = filtradosEstoque.map(p => [new Date(p.data).toLocaleDateString(), p.codigo, p.ref, p.desc, p.nota, p.qtd, p.valor.toFixed(2), p.forn]);
+        docP.autoTable({ head: [['DATA','COD','REF','DESC','NF','QTD','VALOR','FORN']], body: rows }); docP.save("estoque.pdf");
+    };
+
+    window.exportarPDFGarantia = () => {
+        const { jsPDF } = window.jspdf; const docP = new jsPDF({orientation:'landscape'});
+        const rows = filtradosGarantia.map(g => [new Date(g.timestamp).toLocaleDateString(), g.tipo, g.nota, g.forn, g.cod, `${g.desc} [${g.ref}]`, g.qtd, (g.qtd*g.valor).toFixed(2), g.status]);
+        docP.autoTable({ head: [['DATA','TIPO','NF','FORN','COD','DESC','QTD','TOTAL','STATUS']], body: rows }); docP.save("garantias.pdf");
+    };
+
+    window.exportarBackup = async () => {
+        const collections = ["produtos", "garantias_forn", "fornecedores", "catalogo"];
+        let backup = {};
+        for (const col of collections) { const snap = await getDocs(collection(db, col)); backup[col] = snap.docs.map(d => d.data()); }
+        const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(backup)], {type:"application/json"})); a.download = "backup.json"; a.click();
+    };
+
+    window.importarBackup = () => {
+        const file = document.getElementById("backupInput").files[0];
+        const reader = new FileReader(); reader.onload = async (e) => {
+            const data = JSON.parse(e.target.result);
+            for (const col in data) { const batch = writeBatch(db); data[col].forEach(item => batch.set(doc(collection(db, col)), item)); await batch.commit(); }
+            alert("Restauração Concluída!");
+        }; reader.readAsText(file);
+    };
+
+    document.getElementById('g-xml-input').onchange = e => {
+        const reader = new FileReader(); reader.onload = evt => {
+            const xml = new DOMParser().parseFromString(evt.target.result, "text/xml");
+            document.getElementById('g-nota').value = xml.getElementsByTagName("nNF")[0]?.textContent || "";
+            document.getElementById('g-data').value = xml.getElementsByTagName("dhEmi")[0]?.textContent.split("T")[0] || "";
+            const itens = xml.getElementsByTagName("det"); carrinhoG = [];
+            for(let i=0; i<itens.length; i++){ const p = itens[i].getElementsByTagName("prod")[0]; carrinhoG.push({ cod: p.getElementsByTagName("cProd")[0].textContent, desc: p.getElementsByTagName("xProd")[0].textContent, ref: "", qtd: Number(p.getElementsByTagName("qCom")[0].textContent), valor: Number(p.getElementsByTagName("vUnCom")[0].textContent) }); }
+            renderCarrinho();
+        }; reader.readAsText(e.target.files[0]);
+    };
+
+    window.toggleStatus = async (id, s, col) => await updateDoc(doc(db, col, id), {status: s === "enviado" ? "pago" : "enviado"});
+    window.remover = async (id, col) => { if(confirm("Remover?")) await deleteDoc(doc(db, col, id)); };
+
+</script>
+</body>
+</html>
